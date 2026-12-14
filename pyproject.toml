@@ -1,0 +1,4 @@
+[project]
+name = "zuhiv"
+version = "0.1.0"
+description = "zuhiv - wildcard depth for TLS certificates, in Python"
