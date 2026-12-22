@@ -1,100 +1,103 @@
-# zuhiv
+# pahow
 
-I wrote zuhiv after the third time wildcard depth in TLS certificates broke a release; it is one Python file.
+CSV numeric sorting tool: pahow, a modest Python utility, takes a file, tells you what it noticed about ordering numbers there, and finishes with an unambiguous status.
 
-zuhiv - wildcard depth for TLS certificates, in Python
+pahow, a small Python helper for putting numbers in CSV data into order.
 
-## More docs
 
-- [Usage](./USAGE.md)
-- [Design](./DESIGN.md)
+## Reading list
 
-## Getting it
+- how to call it, what each switch does and what each status means, in USAGE.md
+- DESIGN.md sets out its boundaries and why reports are formatted as they are
+- FAQ.md answers typical doubts about ordering numbers
+- CHANGELOG.md summarises differences among versions
+- EXAMPLES.md shows input rows together with resulting output
+- releases and a wiki are kept under the fehoz/pahow project
+
+## Setup
 
 ```sh
-pip install git+https://github.com/gomyx/zuhiv
+cd pahow && python3 -m pip install .
 ```
 
-Single file, standard library only. Works on Python 3.10 or newer.
+Nothing extra has to be present while it runs. Python 3.10 and later versions are what it was tried on.
 
 ## Running it
 
 ```sh
-python -m zuhiv sample.tls
+python3 -m pahow ledger.csv
 ```
 
-From code:
+Embedding in a program works too:
 
 ```python
-from main import run
+import main
 
-code = run(["--fail-fast", "sample.tls"])
-raise SystemExit(code)
+outcome = main.run(["ledger.csv", "--fix"])
+print("status", outcome)
 ```
 
-Exit codes: 0 clean, 1 findings, 2 unreadable input.
+A result of 0 means all rows are fine, 1 flags rows needing a look, and 4 signals unusable input.
 
-## Flags
+## Switches
 
-| Option | Effect |
+| Flag | Purpose |
 |---|---|
-| `--write` | save a repaired copy as <input>.fixed |
-| `--limit N` | inspect at most N certificates |
-| `-` | read from stdin |
-| `--silent` | suppress output; rely on the exit code |
+| `--report json` | emit every finding as its own JSON record |
+| `--max N` | quit once N rows have been handled |
+| `--stdin` | take data from the pipe and not a named file |
 
 ## Motivation
 
-It is easy to assume this is solved. It is not: public certificate lifetimes are capped and keep getting shorter, while PEM bundles can hold certificates in any order, but servers expect leaf first.
+The difficulty hides in corners that projects seldom visit, so mistakes slip in: two column titles may differ by nothing more than capitalisation, spacing or a comma, and gluing files together can leave a mixture of newline styles.
 
-## What it catches
+## Awkward inputs covered
 
-- Intermediate certificates must be sent by the server; clients rarely fetch them.
-- The subject CN is ignored by modern clients when a SAN extension is present.
-- Wildcards cover exactly one label, not sub-subdomains.
-- Clock skew on a client makes a fresh certificate look not-yet-valid.
+- Real data honours the RFC 4180 format only approximately, and fields that contain line breaks inside quotes turn up a lot.
+- A blank column at the far right alters how many fields each line has.
+- Spreadsheet exports from Excel may start with a byte order mark and, in certain regions, separate values with semicolons.
+- Identifiers made of digits have their initial zeros stripped by spreadsheet programs.
 
-## Questions
+## Questions people ask
 
-**Does it work in pipelines?**
-That is the main use. Check the exit code, or parse the ndjson.
+**Will my original CSV be altered?**
+It is changed only when you pass `--fix`, and even then the corrected data goes to another file while the source stays untouched.
 
-**Is the ordering deterministic?**
-Findings are ordered by position, then by rule name.
+**How does it cope with huge files?**
+Rows are processed as a stream whenever the layout permits, keeping memory use about level.
 
-**How big can inputs be?**
-Inputs are processed certificate by certificate, so size is bounded by disk, not memory.
+**Is it suitable for continuous integration?**
+It is. Build on the status values, and use `--report json` if a machine needs the details.
 
-**Why one file?**
-So it can be vendored into a repo and reviewed in a few minutes.
+**Would a full library not be better?**
+If your project already has one, go with that. The point here is small automation, where one file is simpler to review.
 
 
-## Helping out
+## Sending changes
 
-Bug reports with a tiny reproducing certificate get fixed first.
+The reports that help most come with the smallest file that still breaks.
 
-## Notes on TLS certificates
+## Why CSV is slippery
 
-Public certificate lifetimes are capped and keep getting shorter. PEM bundles can hold certificates in any order, but servers expect leaf first. Intermediate certificates must be sent by the server; clients rarely fetch them. The subject CN is ignored by modern clients when a SAN extension is present. Wildcards cover exactly one label, not sub-subdomains. Clock skew on a client makes a fresh certificate look not-yet-valid.
+Headings can look distinct to a program while differing only by case, blanks or punctuation. Concatenation is a common source of files that mix CRLF and LF. The published standard is treated as a suggestion, with multi line quoted values appearing regularly. Trailing blank columns make field totals vary from line to line. Some locales get semicolon delimiters out of Excel, plus an invisible BOM at the start. Open a code such as 00712 in a spreadsheet and the zeros vanish.
 
-## Sample output
+## Sample findings
 
 ```
-zuhiv [repair] certificate #1: public certificate lifetimes are capped and keep getting sho
-zuhiv [pass] certificate #2: PEM bundles can hold certificates in any order, but servers 
-zuhiv [note] certificate #3: intermediate certificates must be sent by the server; client
-zuhiv [repair] certificate #4: the subject CN is ignored by modern clients when a SAN exten
-zuhiv [note] certificate #5: wildcards cover exactly one label, not sub-subdomains
+record 1 [caution] pahow noticed headings can look distinct to a program while differing only by case, blanks or punctuation
+record 2 [repairable] pahow noticed concatenation is a common source of files that mix CRLF and LF
+record 3 [caution] pahow noticed the published standard is treated as a suggestion, with multi line quoted values appearing regularly
+record 4 [caution] pahow noticed trailing blank columns make field totals vary from line to line
 ```
 
-## Tests
+## Verification
 
-Each rule has a fixture under tests/ and an expected report; the runner diffs them exactly. A fixed bug gets a new fixture.
+Each awkward input listed earlier is pushed through main.py, and the output must equal a saved copy down to the last byte. When you repair a defect, contribute the input that showed it along with the report it should give.
 
-## Choices made
+## Principles
 
-Findings go to stdout, diagnostics to stderr. Output is ordered and reproducible. Ambiguity is reported, never guessed.
+Findings appear on standard output, and failures of the program itself appear on standard error. Switches are the only means of configuring it. It begins strict, leaving you to relax it from the command line.
 
-## History
+## Version history
 
-- main: work in progress.
+- Release 0.1.0 was the debut.
